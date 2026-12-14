@@ -5,6 +5,7 @@ This module implements the secure pixi task execution service,
 providing thread-safe operations with comprehensive validation.
 """
 
+import hashlib
 import os
 import time
 from pathlib import Path
@@ -32,6 +33,7 @@ from core.ports import (
 
 RERENDER_BEFORE_ARTIFACT = "rerender_before.json"
 RATTLER_BUILD_ARTIFACT = "rattler_build.json"
+MAX_UPDATE_TIMEOUT = 3600
 RATTLER_SKIP_EXISTING = ("none", "local", "all")
 RATTLER_TEST_MODES = ("skip", "native", "native-and-emulated")
 
@@ -861,6 +863,98 @@ class PixiShellService:
                 "execution_time": execution_time,
                 "environment": environment,
             }
+
+    @staticmethod
+    def _lock_fingerprint(working_dir: str) -> tuple[int, str] | None:
+        """Return (mtime_ns, sha256) of pixi.lock, or None if absent."""
+        lock = Path(working_dir) / "pixi.lock"
+        try:
+            data = lock.read_bytes()
+            return lock.stat().st_mtime_ns, hashlib.sha256(data).hexdigest()
+        except OSError:
+            return None
+
+    def update(
+        self,
+        working_dir: str | None = None,
+        packages: list[str] | None = None,
+        environment: str | None = None,
+        dry_run: bool = False,
+        no_install: bool = True,
+        json_output: bool = False,
+        timeout: int = 600,
+    ) -> dict[str, Any]:
+        """
+        Update pixi.lock (pixi update), optionally for specific packages/environment.
+
+        Returns: {"success", "stdout", "stderr", "execution_time", "environment",
+                  "packages", "dry_run", "lock_changed"}
+        """
+        start_time = time.time()
+        working_dir = self._resolve_working_dir(working_dir)
+
+        def _fail(msg: str) -> dict[str, Any]:
+            return {
+                "success": False,
+                "stdout": "",
+                "stderr": msg,
+                "execution_time": time.time() - start_time,
+                "environment": environment,
+                "packages": packages,
+                "dry_run": dry_run,
+                "lock_changed": False,
+            }
+
+        try:
+            for pkg in packages or []:
+                if not self.validation.validate_package_name(pkg):
+                    return _fail(f"Invalid package name: {pkg!r}")
+
+            if not self.pixi_project.is_pixi_project(working_dir):
+                return _fail(f"Directory {working_dir} is not a pixi project")
+
+            context = PixiExecutionContext(
+                working_dir=working_dir,
+                timeout=max(1, min(int(timeout), MAX_UPDATE_TIMEOUT)),
+                capture_output=True,
+                environment=environment,
+            )
+
+            before = self._lock_fingerprint(working_dir)
+            result = self.pixi_executor.update(
+                context,
+                packages=packages,
+                dry_run=dry_run,
+                no_install=no_install,
+                json_output=json_output,
+            )
+            lock_changed = (not dry_run) and self._lock_fingerprint(working_dir) != before
+
+            self.logging.log_info(
+                "Pixi update completed",
+                {
+                    "success": result.success,
+                    "execution_time": result.execution_time,
+                    "working_dir": working_dir,
+                    "lock_changed": lock_changed,
+                },
+            )
+
+            return {
+                "success": result.success,
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+                "execution_time": result.execution_time,
+                "environment": environment,
+                "packages": packages,
+                "dry_run": dry_run,
+                "lock_changed": lock_changed,
+            }
+
+        except Exception as e:
+            error_msg = f"Pixi update failed: {str(e)}"
+            self.logging.log_error(error_msg, {"working_dir": working_dir, "error": str(e)})
+            return _fail(error_msg)
 
     def get_info(self, working_dir: str | None = None) -> dict[str, Any]:
         """

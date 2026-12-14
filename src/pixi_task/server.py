@@ -162,6 +162,43 @@ def pixi_install(
         }
 
 
+@app.tool()
+def pixi_update(
+    working_dir: str | None = None,
+    packages: list[str] | None = None,
+    environment: str | None = None,
+    dry_run: bool = False,
+    no_install: bool = True,
+    json: bool = False,
+    timeout: int = 600,
+) -> dict[str, Any]:
+    """
+    Update pixi.lock (pixi update), optionally for specific packages/environment.
+
+        packages: Package names to update (omit for all)
+        dry_run: Preview without writing pixi.lock
+        no_install: Only update the lock file (default True)
+    """
+    try:
+        return container.pixi_service.update(
+            working_dir,
+            packages=packages,
+            environment=environment,
+            dry_run=dry_run,
+            no_install=no_install,
+            json_output=json,
+            timeout=timeout,
+        )
+    except Exception as e:
+        logger.error(f"Error in pixi_update: {e}")
+        return {
+            "success": False,
+            "stdout": "",
+            "stderr": f"Update error: {str(e)}",
+            "execution_time": 0.0,
+        }
+
+
 # =============================================================================
 # TIER 2: ENVIRONMENT AND PROJECT MANAGEMENT
 # =============================================================================

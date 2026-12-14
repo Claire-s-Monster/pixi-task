@@ -309,6 +309,56 @@ class LeanMCPInterface:
             ],
         }
 
+        registry["pixi_update"] = {
+            "implementation": self._wrap_tool(self._pixi_update_impl),
+            "description": "Update pixi.lock (pixi update), optionally for specific packages/environment; dry_run to preview.",
+            "domain": "environment",
+            "complexity": "extended",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "working_dir": {
+                        "type": "string",
+                        "description": "Working directory (optional)",
+                    },
+                    "packages": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Package names to update. Omit to update all.",
+                    },
+                    "environment": {
+                        "type": "string",
+                        "description": "Pixi environment to update (--environment).",
+                    },
+                    "dry_run": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Preview changes without writing pixi.lock (--dry-run).",
+                    },
+                    "no_install": {
+                        "type": "boolean",
+                        "default": True,
+                        "description": "Only update the lock file; skip installing (--no-install).",
+                    },
+                    "json": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Emit JSON output (--json).",
+                    },
+                    "timeout": {
+                        "type": "integer",
+                        "default": 600,
+                        "description": "Execution timeout in seconds (max 3600).",
+                    },
+                },
+            },
+            "examples": [
+                {},
+                {"packages": ["numpy"], "dry_run": True},
+                {"environment": "ci", "no_install": False},
+            ],
+        }
+
         # TIER 2: ENVIRONMENT AND PROJECT MANAGEMENT
         registry["pixi_info"] = {
             "implementation": self._wrap_tool(self._pixi_info_impl),
@@ -1373,6 +1423,26 @@ class LeanMCPInterface:
         environment: str | None = None,
     ) -> dict[str, Any]:
         return self.business_engine.pixi_service.install(working_dir, environment=environment)
+
+    def _pixi_update_impl(
+        self,
+        working_dir: str | None = None,
+        packages: list[str] | None = None,
+        environment: str | None = None,
+        dry_run: bool = False,
+        no_install: bool = True,
+        json: bool = False,
+        timeout: int = 600,
+    ) -> dict[str, Any]:
+        return self.business_engine.pixi_service.update(
+            working_dir,
+            packages=packages,
+            environment=environment,
+            dry_run=dry_run,
+            no_install=no_install,
+            json_output=json,
+            timeout=timeout,
+        )
 
     def _pixi_info_impl(self, working_dir: str | None = None) -> dict[str, Any]:
         return self.business_engine.pixi_service.get_info(working_dir)

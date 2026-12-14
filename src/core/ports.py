@@ -41,6 +41,18 @@ class PixiExecutorPort(ABC):
         pass
 
     @abstractmethod
+    def update(
+        self,
+        context: PixiExecutionContext,
+        packages: list[str] | None = None,
+        dry_run: bool = False,
+        no_install: bool = True,
+        json_output: bool = False,
+    ) -> PixiTaskResult:
+        """Update pixi.lock (pixi update), optionally for specific packages."""
+        pass
+
+    @abstractmethod
     def run_task_background(
         self,
         task_name: str,

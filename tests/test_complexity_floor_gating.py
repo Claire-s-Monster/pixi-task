@@ -25,6 +25,7 @@ HTTP_EXPOSED = {
     "pixi_list_tasks",
     "pixi_task_exists",
     "pixi_install",
+    "pixi_update",
     "pixi_info",
     "pixi_project_status",
     "pixi_list_dependencies",
