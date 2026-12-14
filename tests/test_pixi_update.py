@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -160,6 +161,39 @@ def test_service_update_dry_run_never_reports_change(service, tmp_path):
 
     service.pixi_executor.update.side_effect = rewrite
     assert service.update(service.wd, dry_run=True)["lock_changed"] is False
+
+
+def test_service_update_allows_denylisted_but_valid_names(service):
+    result = service.update(service.wd, packages=["rm", "sudo"])
+    assert result["success"] is True
+    service.pixi_executor.update.assert_called_once()
+
+
+def test_service_update_touch_without_content_change_not_reported(service, tmp_path):
+    lock = tmp_path / "pixi.lock"
+    lock.write_text("same")
+
+    def touch(*_a, **_k):
+        lock.write_text("same")
+        os.utime(lock, (1, 1))
+        return MagicMock(success=True, stdout="", stderr="", execution_time=0.1)
+
+    service.pixi_executor.update.side_effect = touch
+    assert service.update(service.wd)["lock_changed"] is False
+
+
+def test_lock_fingerprint_rejects_symlink_and_non_regular(tmp_path):
+    target = tmp_path / "real.lock"
+    target.write_text("x")
+    (tmp_path / "pixi.lock").symlink_to(target)
+    assert PixiShellService._lock_fingerprint(str(tmp_path)) is None
+
+
+def test_project_lock_shared_across_mutations(service):
+    with service._project_lock(service.wd):
+        with service._project_lock(service.wd):  # re-entrant, same lock
+            pass
+    assert len(service._project_locks) == 1
 
 
 def test_registry_exposes_pixi_update():

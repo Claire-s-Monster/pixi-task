@@ -7,7 +7,12 @@ providing thread-safe operations with comprehensive validation.
 
 import hashlib
 import os
+import re
+import stat
+import threading
 import time
+from contextlib import contextmanager
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +39,8 @@ from core.ports import (
 RERENDER_BEFORE_ARTIFACT = "rerender_before.json"
 RATTLER_BUILD_ARTIFACT = "rattler_build.json"
 MAX_UPDATE_TIMEOUT = 3600
+# Syntactic conda package-name check for argv-based operations (no denylist).
+_PACKAGE_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 RATTLER_SKIP_EXISTING = ("none", "local", "all")
 RATTLER_TEST_MODES = ("skip", "native", "native-and-emulated")
 
@@ -65,6 +72,18 @@ class PixiShellService:
         # when no base was configured. We deliberately do NOT os.chdir at startup.
         self.default_working_dir = default_working_dir
         self._exec_allowlist: frozenset[str] | None = None
+        # Per-project locks serializing manifest/lock-mutating operations.
+        self._project_locks: dict[str, threading.RLock] = {}
+        self._project_locks_guard = threading.Lock()
+
+    @contextmanager
+    def _project_lock(self, working_dir: str) -> Iterator[None]:
+        """Serialize pixi.toml/pixi.lock mutations for one project directory."""
+        key = os.path.realpath(working_dir)
+        with self._project_locks_guard:
+            lock = self._project_locks.setdefault(key, threading.RLock())
+        with lock:
+            yield
 
     def _resolve_working_dir(self, working_dir: str | None) -> str:
         """Resolve a caller-supplied working_dir to a usable directory path.
@@ -865,12 +884,22 @@ class PixiShellService:
             }
 
     @staticmethod
-    def _lock_fingerprint(working_dir: str) -> tuple[int, str] | None:
-        """Return (mtime_ns, sha256) of pixi.lock, or None if absent."""
+    def _lock_fingerprint(working_dir: str) -> str | None:
+        """Return the sha256 of pixi.lock content, or None if absent/unreadable.
+
+        Symlinks and non-regular files are rejected and the file is hashed in
+        bounded chunks, so a hostile project cannot exhaust memory.
+        """
         lock = Path(working_dir) / "pixi.lock"
         try:
-            data = lock.read_bytes()
-            return lock.stat().st_mtime_ns, hashlib.sha256(data).hexdigest()
+            st = os.lstat(lock)
+            if not stat.S_ISREG(st.st_mode):
+                return None
+            digest = hashlib.sha256()
+            with open(lock, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            return digest.hexdigest()
         except OSError:
             return None
 
@@ -907,7 +936,7 @@ class PixiShellService:
 
         try:
             for pkg in packages or []:
-                if not self.validation.validate_package_name(pkg):
+                if len(pkg) > 200 or not _PACKAGE_NAME_RE.match(pkg):
                     return _fail(f"Invalid package name: {pkg!r}")
 
             if not self.pixi_project.is_pixi_project(working_dir):
@@ -920,15 +949,16 @@ class PixiShellService:
                 environment=environment,
             )
 
-            before = self._lock_fingerprint(working_dir)
-            result = self.pixi_executor.update(
-                context,
-                packages=packages,
-                dry_run=dry_run,
-                no_install=no_install,
-                json_output=json_output,
-            )
-            lock_changed = (not dry_run) and self._lock_fingerprint(working_dir) != before
+            with self._project_lock(working_dir):
+                before = self._lock_fingerprint(working_dir)
+                result = self.pixi_executor.update(
+                    context,
+                    packages=packages,
+                    dry_run=dry_run,
+                    no_install=no_install,
+                    json_output=json_output,
+                )
+                lock_changed = (not dry_run) and self._lock_fingerprint(working_dir) != before
 
             self.logging.log_info(
                 "Pixi update completed",
@@ -1085,9 +1115,10 @@ class PixiShellService:
                     "message": f"Directory {working_dir} is not a pixi project",
                 }
 
-            result = self.pixi_project.add_dependency(
-                packages, channel, feature, platform, working_dir
-            )
+            with self._project_lock(working_dir):
+                result = self.pixi_project.add_dependency(
+                    packages, channel, feature, platform, working_dir
+                )
 
             self.logging.log_info(
                 "Dependency added",
@@ -1136,7 +1167,10 @@ class PixiShellService:
                     "message": f"Directory {working_dir} is not a pixi project",
                 }
 
-            result = self.pixi_project.remove_dependency(packages, feature, platform, working_dir)
+            with self._project_lock(working_dir):
+                result = self.pixi_project.remove_dependency(
+                    packages, feature, platform, working_dir
+                )
 
             self.logging.log_info(
                 "Dependency removed",
