@@ -4,12 +4,12 @@ A secure MCP server providing controlled access to pixi tasks and commands, elim
 
 ## Overview
 
-Exposes 11 pixi tools through 4 lean meta-tools (`discover_tools`, `get_tool_spec`, `execute_tool`, `server_info`) for ~95% context savings compared to a traditional MCP server that advertises every tool individually.
+Exposes 21 pixi tools (including `pixi_update`, which regenerates `pixi.lock`) through 4 lean meta-tools (`discover_tools`, `get_tool_spec`, `execute_tool`, `server_info`) for ~95% context savings compared to a traditional MCP server that advertises every tool individually.
 
 Two transports are supported:
 
-- **stdio** — exposes the full registry (11 tools).
-- **HTTP** — gates the surface to `core` + `extended` complexity (7 tools); use this for daemonised deployments. Default port: `4101`.
+- **stdio** — exposes the full registry (21 tools).
+- **HTTP** — gates the surface to `core` + `extended` complexity (20 tools); use this for daemonised deployments. Default port: `4101`.
 
 Both transports surface a `server_info` meta-tool for self-identification (name, version, transport label, live tool counts, source URLs).
 

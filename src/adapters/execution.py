@@ -275,6 +275,67 @@ class PixiExecutionAdapter(PixiExecutorPort):
                 command_line="pixi install",
             )
 
+    def update(
+        self,
+        context: PixiExecutionContext,
+        packages: list[str] | None = None,
+        dry_run: bool = False,
+        no_install: bool = True,
+        json_output: bool = False,
+    ) -> PixiTaskResult:
+        """Update pixi.lock (pixi update), optionally for specific packages."""
+        command = [context.pixi_executable, "update"]
+        if context.environment:
+            command.extend(["--environment", context.environment])
+        if dry_run:
+            command.append("--dry-run")
+        if no_install:
+            command.append("--no-install")
+        if json_output:
+            command.append("--json")
+        if packages:
+            command.extend(packages)
+        command_line = " ".join(command)
+
+        try:
+            stdout, stderr, exit_code, execution_time = self._execute_with_timeout(
+                command=command,
+                timeout_seconds=context.timeout,
+                working_dir=context.working_dir,
+                env=context.get_full_env(),
+            )
+            if exit_code == 0:
+                return PixiTaskResult.create_success(
+                    task_name="update",
+                    stdout=stdout,
+                    stderr=stderr,
+                    execution_time=execution_time,
+                    working_dir=context.working_dir,
+                    command_line=command_line,
+                    environment=context.environment_vars,
+                )
+            return PixiTaskResult.create_failure(
+                task_name="update",
+                stdout=stdout,
+                stderr=stderr,
+                exit_code=exit_code,
+                execution_time=execution_time,
+                working_dir=context.working_dir,
+                command_line=command_line,
+                environment=context.environment_vars,
+            )
+        except Exception as e:
+            self.logging.log_error(f"Update failed: {str(e)}", {"working_dir": context.working_dir})
+            return PixiTaskResult.create_failure(
+                task_name="update",
+                stdout="",
+                stderr=f"Update error: {str(e)}",
+                exit_code=1,
+                execution_time=0.0,
+                working_dir=context.working_dir,
+                command_line=command_line,
+            )
+
     def run_task_background(
         self,
         task_name: str,
