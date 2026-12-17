@@ -57,16 +57,6 @@ def test_http_floor_exposes_exactly_core_and_extended():
     assert result["total_tools"] == len(HTTP_EXPOSED)
 
 
-def test_stdio_floor_exposes_full_registry():
-    """stdio transport (floor=None) must expose every registry entry."""
-    iface = _build_interface(None)
-    result = iface.dispatch_meta_tool("discover_tools", {})
-    # Every registered tool must appear.
-    names = {t["name"] for t in result["available_tools"]}
-    assert names == set(iface.tool_registry.keys())
-    assert result["total_tools"] == len(iface.tool_registry)
-
-
 def test_specialized_tool_blocked_under_http_floor():
     """A specialized tool must error when called via dispatch under the HTTP floor."""
     iface = _build_interface(["core", "extended"])
@@ -79,28 +69,15 @@ def test_specialized_tool_blocked_under_http_floor():
     assert "not exposed" in result.get("error", "").lower()
 
 
-def test_specialized_tool_visible_under_stdio_floor():
-    """The same specialized tool must be visible (discoverable) under stdio."""
-    iface = _build_interface(None)
-    result = iface.dispatch_meta_tool("discover_tools", {"pattern": "pixi_init"})
-    names = {t["name"] for t in result["available_tools"]}
-    assert "pixi_init" in names
-
-
 def test_discover_tools_description_does_not_hardcode_count():
     """Regression: description string must not contain a hardcoded total."""
-    _build_interface(None)
-    # The FastMCP app stores tool metadata; we check the dispatcher's
-    # advertised description doesn't carry the stale '12 total' string.
-    # Use the get_tool_spec path on discover_tools (a meta-tool).
-    # Falls back to scanning known places if FastMCP API changes.
     src_path = __file__.replace(
         "tests/test_complexity_floor_gating.py",
-        "src/pixi_task/lean_mcp_interface.py",
+        "src/pixi_task/http_server.py",
     )
     with open(src_path) as f:
         body = f.read()
-    assert "(12 total)" not in body, "Stale '12 total' string found in lean_mcp_interface.py"
+    assert "(12 total)" not in body, "Stale '12 total' string found in http_server.py"
     assert "Discover available pixi tools" in body, (
         "Expected new discover_tools description text not found"
     )

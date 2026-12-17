@@ -44,11 +44,10 @@ Instead of exposing all tools upfront, Lean MCP exposes only **3 meta-tools**:
 ```
 src/pixi_task/
 ├── lean_mcp_interface.py    # Core meta-tool implementation
-├── lean_server.py           # Lean server entry point  
-├── server.py                # Traditional server (preserved)
+├── http_lean_server.py      # HTTP server entry point
+├── http_server.py           # HTTP (FastAPI) transport
 └── ../core/container.py     # Shared business logic
 
-test_lean_mcp.py            # Comprehensive test suite
 LEAN_MCP_IMPLEMENTATION.md  # This documentation
 ```
 
@@ -103,30 +102,22 @@ result = execute_tool("pixi_run_task", {
 
 ## Usage
 
-### Starting the Lean Server
+### Starting the Server
+
+The server is HTTP-only (stdio transport removed).
 
 ```bash
-# Lean server (3 meta-tools, 109 tokens)
-python -m pixi_task.lean_server --repository /path/to/repo
+python -m pixi_task.http_lean_server --repository /path/to/repo --port 4101
 
 # Via pixi tasks
-pixi run lean-server
-
-# Traditional server (11 tools, 1,513 tokens) - still available  
-python -m pixi_task.server --repository /path/to/repo
+pixi run http-server
 ```
 
 ### Testing the Implementation
 
 ```bash
-# Run comprehensive test suite (6 test categories)
-python test_lean_mcp.py
-
-# Via pixi task
-pixi run test-lean-mcp
+pixi run test
 ```
-
-**Test Results**: 6/6 test categories passed
 - ✅ Context reduction: 92.8%
 - ✅ Functionality preservation: 100%
 - ✅ Meta-tool workflow: Complete

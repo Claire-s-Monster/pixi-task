@@ -4,14 +4,11 @@ A secure MCP server providing controlled access to pixi tasks and commands, elim
 
 ## Overview
 
-Exposes 21 pixi tools (including `pixi_update`, which regenerates `pixi.lock`) through 4 lean meta-tools (`discover_tools`, `get_tool_spec`, `execute_tool`, `server_info`) for ~95% context savings compared to a traditional MCP server that advertises every tool individually.
+Exposes 20 pixi tools (including `pixi_update`, which regenerates `pixi.lock`) through 4 lean meta-tools (`discover_tools`, `get_tool_spec`, `execute_tool`, `server_info`) for ~95% context savings compared to a traditional MCP server that advertises every tool individually.
 
-Two transports are supported:
+The server is **HTTP-only** (the stdio transport and the fastmcp dependency have been removed). It gates the surface to `core` + `extended` complexity; use it as a daemonised deployment. Default port: `4101`.
 
-- **stdio** — exposes the full registry (21 tools).
-- **HTTP** — gates the surface to `core` + `extended` complexity (20 tools); use this for daemonised deployments. Default port: `4101`.
-
-Both transports surface a `server_info` meta-tool for self-identification (name, version, transport label, live tool counts, source URLs).
+The `server_info` meta-tool provides self-identification (name, version, transport label, live tool counts, source URLs).
 
 ## Development
 
@@ -45,7 +42,6 @@ The canonical task list lives in `[tool.pixi.tasks]` in `pyproject.toml`. Key ta
 | `typecheck` | mypy on `src/` |
 | `quality` | combined lint + format-check + typecheck |
 | `http-server` | start the HTTP MCP transport |
-| `lean-server` | start the stdio MCP transport |
 
 Run `pixi task list` to see every task.
 
