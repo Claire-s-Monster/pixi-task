@@ -78,6 +78,24 @@ def test_specialized_tool_blocked_under_http_floor():
     assert "not exposed" in result.get("error", "").lower()
 
 
+def test_specialized_tool_hidden_in_discover_under_http_floor():
+    """discover_tools must omit a specialized tool and list it as hidden under the HTTP floor."""
+    iface = _build_interface(["core", "extended"])
+    # no real specialized tools remain; inject a synthetic one
+    iface.tool_registry["_fake_specialized"] = {
+        "implementation": lambda: {"ok": True},
+        "description": "synthetic specialized tool",
+        "domain": "project",
+        "complexity": "specialized",
+        "schema": {"type": "object", "properties": {}},
+        "examples": [{}],
+    }
+    result = iface.dispatch_meta_tool("discover_tools", {})
+    names = {t["name"] for t in result["available_tools"]}
+    assert "_fake_specialized" not in names
+    assert "_fake_specialized" in result["hidden_tools"]
+
+
 def test_discover_tools_description_does_not_hardcode_count():
     """Regression: description string must not contain a hardcoded total."""
     src_path = __file__.replace(
