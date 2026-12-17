@@ -49,7 +49,7 @@ class LeanMCPInterface:
         self,
         business_engine: Container,
         expose_complexity_floor: list[str] | None = None,
-        transport: str = "stdio",
+        transport: str = "http",
     ):
         """Initialize lean interface with business logic container.
 
@@ -60,8 +60,8 @@ class LeanMCPInterface:
                 tool in the registry (default). Pass ["core", "extended"]
                 to gate out specialized tools (HTTP default — see http_server.py).
             transport: Transport label exposed via the server_info meta-tool
-                so debugging clients can tell stdio vs http instances apart.
-                Defaults to "stdio"; the HTTP entry point passes "http".
+                so debugging clients can identify the serving transport.
+                Defaults to "http" (the only supported transport).
         """
         self.business_engine = business_engine
         self.expose_complexity_floor = expose_complexity_floor
@@ -913,7 +913,7 @@ class LeanMCPInterface:
 
     def dispatch_meta_tool(self, name: str, params: dict) -> dict:
         """
-        Single dispatch entry point for the three meta-tools.
+        Single dispatch entry point for the four meta-tools.
 
         Used by the HTTP transport adapter to invoke meta-tool behavior.
 

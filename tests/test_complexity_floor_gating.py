@@ -8,6 +8,7 @@ registry changes can't silently regress the per-transport counts.
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 from pixi_task.lean_mcp_interface import LeanMCPInterface
@@ -77,7 +78,9 @@ def test_discover_tools_description_does_not_hardcode_count():
     )
     with open(src_path) as f:
         body = f.read()
-    assert "(12 total)" not in body, "Stale '12 total' string found in http_server.py"
+    assert not re.search(r"\(\d+ total\)", body), (
+        "Hardcoded '(N total)' count found in http_server.py"
+    )
     assert "Discover available pixi tools" in body, (
         "Expected new discover_tools description text not found"
     )
