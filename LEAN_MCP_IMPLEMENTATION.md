@@ -16,7 +16,7 @@ The Lean MCP implementation reduces context consumption by **95%+** while mainta
 
 ### Architecture Overview
 
-Instead of exposing all tools upfront, Lean MCP exposes only **3 meta-tools**:
+Instead of exposing all tools upfront, Lean MCP exposes only **4 meta-tools** (`discover_tools`, `get_tool_spec`, `execute_tool`, `server_info`):
 
 ```typescript
 {
@@ -31,6 +31,10 @@ Instead of exposing all tools upfront, Lean MCP exposes only **3 meta-tools**:
   "execute_tool": {
     "description": "Execute tool with parameters",
     "parameters": {"tool_name": "string", "parameters": "object"}
+  },
+  "server_info": {
+    "description": "Server name, version, transport and tool counts",
+    "parameters": {}
   }
 }
 ```
@@ -44,11 +48,10 @@ Instead of exposing all tools upfront, Lean MCP exposes only **3 meta-tools**:
 ```
 src/pixi_task/
 ├── lean_mcp_interface.py    # Core meta-tool implementation
-├── lean_server.py           # Lean server entry point  
-├── server.py                # Traditional server (preserved)
+├── http_lean_server.py      # HTTP server entry point
+├── http_server.py           # HTTP (FastAPI) transport
 └── ../core/container.py     # Shared business logic
 
-test_lean_mcp.py            # Comprehensive test suite
 LEAN_MCP_IMPLEMENTATION.md  # This documentation
 ```
 
@@ -103,36 +106,25 @@ result = execute_tool("pixi_run_task", {
 
 ## Usage
 
-### Starting the Lean Server
+### Starting the Server
+
+The server is HTTP-only (stdio transport removed).
 
 ```bash
-# Lean server (3 meta-tools, 109 tokens)
-python -m pixi_task.lean_server --repository /path/to/repo
+python -m pixi_task.http_lean_server --repository /path/to/repo --port 4101
 
 # Via pixi tasks
-pixi run lean-server
-
-# Traditional server (11 tools, 1,513 tokens) - still available  
-python -m pixi_task.server --repository /path/to/repo
+pixi run http-server
 ```
 
 ### Testing the Implementation
 
 ```bash
-# Run comprehensive test suite (6 test categories)
-python test_lean_mcp.py
-
-# Via pixi task
-pixi run test-lean-mcp
+pixi run test
 ```
 
-**Test Results**: 6/6 test categories passed
-- ✅ Context reduction: 92.8%
-- ✅ Functionality preservation: 100%
-- ✅ Meta-tool workflow: Complete
-- ✅ Token optimization: 90.8%
-- ✅ Error handling: Robust
-- ✅ Performance: Sub-millisecond
+`tests/test_meta_tool_workflow.py` covers the discover, spec, execute workflow.
+The token figures in this document are historical estimates, not enforced by tests.
 
 ## Benefits
 
@@ -143,7 +135,6 @@ pixi run test-lean-mcp
 - **Scalable** - supports 10+ MCP servers without saturation
 
 ### Developer Experience
-- **Backward compatible** - can coexist with traditional MCP
 - **Same functionality** - identical execution results
 - **Better focus** - agents spend context on work, not tool definitions
 - **Faster startup** - minimal initial context loading
@@ -187,24 +178,14 @@ pixi run test-lean-mcp
 - [x] Complete schema retrieval on-demand
 - [x] Dynamic tool execution with error handling
 - [x] Token limiting and response optimization
-- [x] Backward compatibility with traditional server
 
 ## Migration Strategy
 
-### Phase 1: Coexistence (Current)
-- Lean and traditional servers run side-by-side
-- Agents can choose which interface to use
-- Zero disruption to existing workflows
-
-### Phase 2: Gradual Adoption
-- Update agent prompts to use lean interface
-- Monitor context consumption improvements
-- Gather feedback on workflow efficiency
-
-### Phase 3: Full Migration
-- Traditional interface becomes optional
-- Lean interface becomes default
-- Legacy support maintained for compatibility
+The migration is complete. The traditional server (`pixi_task.server`), the
+stdio lean server (`pixi_task.lean_server`) and the `pixi-task*` console
+scripts were removed. The only supported entry point is the HTTP server
+(`python -m pixi_task.http_lean_server`, port 4101). Clients must use an MCP
+`type: http` configuration pointing at it.
 
 ## Future Enhancements
 
