@@ -1262,4 +1262,3 @@ class PixiShellService:
                 "recommendations": ["Check if pixi is installed and directory contains pixi.toml"],
                 "error": error_msg,
             }
-
