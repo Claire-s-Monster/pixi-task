@@ -26,13 +26,13 @@ REQUIRED_FIELDS = {
 }
 
 
-def _build_interface(transport="stdio", floor=None):
+def _build_interface(transport="http", floor=None):
     return LeanMCPInterface(MagicMock(), expose_complexity_floor=floor, transport=transport)
 
 
-def test_server_info_default_transport_is_stdio():
-    info = _build_interface()._server_info_impl()
-    assert info["transport"] == "stdio"
+def test_server_info_default_transport_is_http():
+    info = LeanMCPInterface(MagicMock())._server_info_impl()
+    assert info["transport"] == "http"
 
 
 def test_server_info_http_transport_label():

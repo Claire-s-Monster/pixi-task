@@ -30,8 +30,6 @@ import logging
 from functools import wraps
 from typing import Any, Dict
 
-from fastmcp import FastMCP
-
 from core.container import Container
 
 logger = logging.getLogger("pixi_task.lean_mcp_interface")
@@ -51,7 +49,7 @@ class LeanMCPInterface:
         self,
         business_engine: Container,
         expose_complexity_floor: list[str] | None = None,
-        transport: str = "stdio",
+        transport: str = "http",
     ):
         """Initialize lean interface with business logic container.
 
@@ -59,22 +57,18 @@ class LeanMCPInterface:
             business_engine: DI container holding pixi-task service implementations.
             expose_complexity_floor: Restrict surface to tools whose
                 complexity field is in this list. Pass None to expose every
-                tool in the registry (stdio default). Pass ["core", "extended"]
+                tool in the registry (default). Pass ["core", "extended"]
                 to gate out specialized tools (HTTP default — see http_server.py).
             transport: Transport label exposed via the server_info meta-tool
-                so debugging clients can tell stdio vs http instances apart.
-                Defaults to "stdio"; the HTTP entry point passes "http".
+                so debugging clients can identify the serving transport.
+                Defaults to "http" (the only supported transport).
         """
         self.business_engine = business_engine
         self.expose_complexity_floor = expose_complexity_floor
         self.transport = transport
-        self.app = FastMCP("pixi-task-lean", version="0.1.0")
 
         # Tool registry: maps tool names to implementations and metadata
         self.tool_registry = self._build_tool_registry()
-
-        # Setup the 4 meta-tools
-        self._setup_meta_tools()
 
         logger.info("Lean MCP Interface initialized with %d tools", len(self.tool_registry))
         logger.info("Context consumption: ~500 tokens (vs 20-50K for traditional MCP)")
@@ -919,11 +913,9 @@ class LeanMCPInterface:
 
     def dispatch_meta_tool(self, name: str, params: dict) -> dict:
         """
-        Single dispatch entry point for the three meta-tools.
+        Single dispatch entry point for the four meta-tools.
 
-        Used both by the FastMCP closures registered in _setup_meta_tools
-        and by transport adapters (e.g., HTTPServer) that need to invoke
-        meta-tool behavior without going through the FastMCP protocol layer.
+        Used by the HTTP transport adapter to invoke meta-tool behavior.
 
         name must be one of: "discover_tools", "get_tool_spec", "execute_tool",
         "server_info".
@@ -1072,159 +1064,6 @@ class LeanMCPInterface:
                 "server_info",
             ],
         }
-
-    def _setup_meta_tools(self):
-        """Setup the 4 meta-tools for dynamic discovery."""
-
-        @self.app.tool(
-            description=(
-                "Discover available pixi tools (count varies by transport). "
-                "USE WHEN: running pixi tasks, managing dependencies, checking project status. "
-                "Returns total_tools and filtered_count in the response — those are the live counts."
-            )
-        )
-        def discover_tools(pattern: str = "") -> Dict[str, Any]:
-            """
-            [STEP 1] Get available pixi-task tools with minimal context consumption.
-
-            USE WHEN:
-            - Starting work on a pixi-managed Python project
-            - Need to run tests, lint, or other pixi tasks
-            - Managing project dependencies (add/remove packages)
-            - Checking pixi environment status
-            - Building conda packages with rattler-build
-
-            COMMON TASKS:
-            - Run tests: pixi_run_task(task_name="test")
-            - Lint code: pixi_run_task(task_name="lint")
-            - Add package: pixi_add_dependency(packages=["pytest"])
-            - Check status: pixi_project_status()
-
-            WORKFLOW:
-            1. discover_tools() → Find available tools
-            2. get_tool_spec(name) → Get parameters for specific tool
-            3. execute_tool(name, params) → Run the tool
-
-            Args:
-                pattern: Filter by name pattern (substring match). Try "task", "dependency", "build"
-
-            Returns:
-                {
-                    "available_tools": [...],
-                    "total_tools": <n>,  # depends on transport
-                    "domains": ["task", "environment", "dependency", "project", "build"]
-                }
-
-                The set of exposed tools is determined by expose_complexity_floor on this
-                interface; HTTP transport currently exposes 'core' and 'extended', stdio
-                exposes everything.
-
-            Examples:
-                - discover_tools() → List all exposed tools (transport-filtered)
-                - discover_tools("task") → Filter task-related tools
-                - discover_tools("dependency") → Filter dependency management tools
-            """
-            return self.dispatch_meta_tool("discover_tools", {"pattern": pattern})
-
-        @self.app.tool(
-            description="Get pixi-task tool specification with schema and examples. USE WHEN: need parameter details before executing a tool"
-        )
-        def get_tool_spec(tool_name: str) -> Dict[str, Any]:
-            """
-            [STEP 2] Get full specification for specific pixi-task tool.
-
-            DON'T SKIP THIS STEP! Get the schema before calling execute_tool()
-            to understand required/optional parameters and see usage examples.
-
-            USE WHEN:
-            - About to run a tool and need parameter schema
-            - Unsure about required vs optional parameters
-            - Need working_dir or timeout parameter details
-            - Want to see usage examples
-
-            WORKFLOW:
-            1. discover_tools() → Found "pixi_run_task"
-            2. get_tool_spec("pixi_run_task") → Get parameters ← YOU ARE HERE
-            3. execute_tool("pixi_run_task", {...}) → Run with correct params
-
-            Args:
-                tool_name: Exact tool name from discover_tools() result.
-                    Common tools: pixi_run_task, pixi_list_tasks, pixi_add_dependency,
-                    pixi_project_status, rattler_build_build
-
-            Returns:
-                {
-                    "name": "pixi_run_task",
-                    "description": "...",
-                    "schema": {"properties": {...}, "required": [...]},
-                    "examples": [{"task_name": "test"}, ...]
-                }
-
-            TOOL NOT FOUND? Run discover_tools() first to see available tools.
-            """
-            return self.dispatch_meta_tool("get_tool_spec", {"tool_name": tool_name})
-
-        @self.app.tool(
-            description="Execute pixi-task tool with parameters. USE WHEN: running pixi tasks, managing dependencies, building packages"
-        )
-        def execute_tool(tool_name: str, parameters: Dict[str, Any] | str) -> Dict[str, Any]:
-            """
-            [STEP 3] Execute pixi-task tool with parameters using dynamic dispatch.
-
-            USE WHEN:
-            - Running pixi tasks (test, lint, build, etc.)
-            - Managing dependencies (add/remove packages)
-            - Checking project status
-            - Building conda packages with rattler-build
-
-            WORKFLOW:
-            1. discover_tools() → Found available tools
-            2. get_tool_spec(name) → Got parameter schema
-            3. execute_tool(name, params) → Execute the tool ← YOU ARE HERE
-
-            COMMON OPERATIONS:
-            - Run tests: execute_tool("pixi_run_task", {"task_name": "test"})
-            - Run lint: execute_tool("pixi_run_task", {"task_name": "lint"})
-            - Add package: execute_tool("pixi_add_dependency", {"packages": ["pytest"]})
-            - Project status: execute_tool("pixi_project_status", {})
-            - Build package: execute_tool("rattler_build_build", {"recipe": "recipe"})
-              (background; then pixi_wait(job_id) and rattler_build_result(job_id))
-
-            Args:
-                tool_name: Exact tool name from discover_tools()
-                parameters: Tool parameters as JSON object. Get schema via get_tool_spec()
-
-            Returns:
-                {
-                    "tool": "pixi_run_task",
-                    "status": "success",
-                    "result": {...task output...}
-                }
-
-            ERROR RESPONSE:
-                {"tool": "...", "status": "error", "error": "error message"}
-
-            DON'T KNOW PARAMETERS? Run get_tool_spec(tool_name) first.
-            """
-            return self.dispatch_meta_tool(
-                "execute_tool", {"tool_name": tool_name, "parameters": parameters}
-            )
-
-        @self.app.tool(
-            description=(
-                "Return server self-identification: name, version, source URLs, "
-                "transport label, and live tool counts. "
-                "USE WHEN: filing bug reports, debugging which instance you reached, "
-                "or fingerprinting the server version."
-            )
-        )
-        def server_info() -> dict[str, Any]:
-            """Return server metadata for clients and harnesses."""
-            return self._server_info_impl()
-
-    def get_app(self) -> FastMCP:
-        """Get the FastMCP application instance."""
-        return self.app
 
     # Implementation methods that delegate to business engine
     def _pixi_run_task_impl(
