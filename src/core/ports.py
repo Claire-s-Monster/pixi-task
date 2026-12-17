@@ -225,11 +225,6 @@ class PixiProjectPort(ABC):
         pass
 
     @abstractmethod
-    def init_project(self, path: str, template: str | None = None) -> PixiOperationResult:
-        """Initialize a new pixi project."""
-        pass
-
-    @abstractmethod
     def get_environment_info(self, path: str) -> PixiEnvironmentInfo:
         """Get pixi environment information."""
         pass

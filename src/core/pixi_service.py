@@ -1263,28 +1263,3 @@ class PixiShellService:
                 "error": error_msg,
             }
 
-    def init_project(self, path: str, template: str | None = None) -> dict[str, Any]:
-        """
-        Initialize a new pixi project.
-
-        Returns: Initialization result
-        """
-        try:
-            result = self.pixi_project.init_project(path, template)
-
-            self.logging.log_info(
-                "Pixi project initialized",
-                {"path": path, "template": template, "success": result.success},
-            )
-
-            return {
-                "success": result.success,
-                "message": result.message,
-                "project_path": path,
-            }
-
-        except Exception as e:
-            error_msg = f"Failed to initialize project: {str(e)}"
-            self.logging.log_error(error_msg, {"path": path, "template": template, "error": str(e)})
-
-            return {"success": False, "message": error_msg, "project_path": path}

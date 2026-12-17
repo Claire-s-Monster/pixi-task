@@ -61,10 +61,18 @@ def test_http_floor_exposes_exactly_core_and_extended():
 def test_specialized_tool_blocked_under_http_floor():
     """A specialized tool must error when called via dispatch under the HTTP floor."""
     iface = _build_interface(["core", "extended"])
-    # pick a known specialized tool
+    # no real specialized tools remain; inject a synthetic one
+    iface.tool_registry["_fake_specialized"] = {
+        "implementation": lambda: {"ok": True},
+        "description": "synthetic specialized tool",
+        "domain": "project",
+        "complexity": "specialized",
+        "schema": {"type": "object", "properties": {}},
+        "examples": [{}],
+    }
     result = iface.dispatch_meta_tool(
         "execute_tool",
-        {"tool_name": "pixi_init", "parameters": {}},
+        {"tool_name": "_fake_specialized", "parameters": {}},
     )
     assert result.get("status") == "error"
     assert "not exposed" in result.get("error", "").lower()

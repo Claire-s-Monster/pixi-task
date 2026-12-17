@@ -2,11 +2,11 @@
 
 Regression coverage ensuring ``_get_environment_path()`` and the three
 subprocess call sites in ``PixiProjectAdapter`` (``add_dependency``,
-``remove_dependency``, ``init_project``) no longer depend on a bare
+``remove_dependency``) no longer depend on a bare
 ``"pixi"`` PATH lookup. Under the systemd user unit this server runs from,
 PATH has no pixi, so a bare ``["pixi", ...]`` invocation raises
 ``FileNotFoundError``. ``_get_environment_path`` must never shell out at
-all -- it is filesystem-only -- and the three command sites must route
+all -- it is filesystem-only -- and the command sites must route
 through ``_default_pixi_executable()``.
 See https://github.com/Claire-s-Monster/pixi-task/issues/23
 """
@@ -107,23 +107,5 @@ def test_remove_dependency_uses_default_pixi_executable(tmp_path, monkeypatch):
 
     adapter = make_project_adapter()
     adapter.remove_dependency(["numpy"], working_dir=str(tmp_path))
-
-    assert captured["cmd"][0] == "/sentinel/bin/pixi"
-
-
-def test_init_project_uses_default_pixi_executable(tmp_path, monkeypatch):
-    """init_project must invoke the resolved pixi binary, not a bare 'pixi'."""
-    monkeypatch.setattr(project_module, "_default_pixi_executable", lambda: "/sentinel/bin/pixi")
-
-    captured = {}
-
-    def fake_run(cmd, **kwargs):
-        captured["cmd"] = cmd
-        return subprocess.CompletedProcess(cmd, returncode=0, stdout="", stderr="")
-
-    monkeypatch.setattr(project_module.subprocess, "run", fake_run)
-
-    adapter = make_project_adapter()
-    adapter.init_project(str(tmp_path))
 
     assert captured["cmd"][0] == "/sentinel/bin/pixi"
