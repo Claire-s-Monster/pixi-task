@@ -217,12 +217,9 @@ fastapi = ">=0.115.0,<0.156"  # <0.156: fastapi 0.156.4+ depends on httpx2/httpc
 uvicorn = ">=0.31.0"   # ASGI server for HTTP transport
 pydantic = ">=2.10"  # Data validation
 authlib = ">=1.8.0,<2"
-brotli = ">=1.2.1,<2"
 certifi = ">=2026.10.18"
 dnspython = ">=2.9.2,<3"
 joserfc = ">=1.7.6,<2"
-msgpack-python = ">=1.2.3,<2"
-pyjwt = ">=2.15.0,<3"
 urllib3 = ">=2.8.0,<3"
 toml = ">=0.10.2"
 

@@ -54,13 +54,6 @@ def test_both_tools_exposed_under_http_floor():
     assert {"pixi_add_dependency", "pixi_remove_dependency"} <= names
 
 
-def test_pixi_init_still_hidden_under_http_floor():
-    result = _iface().dispatch_meta_tool("discover_tools", {})
-    names = {t["name"] for t in result["available_tools"]}
-    assert "pixi_init" not in names
-    assert "pixi_init" in result["hidden_tools"]
-
-
 def test_hidden_tools_reported_and_consistent():
     iface = _iface()
     result = iface.dispatch_meta_tool("discover_tools", {})

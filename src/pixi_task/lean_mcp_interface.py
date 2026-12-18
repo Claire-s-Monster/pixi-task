@@ -480,32 +480,6 @@ class LeanMCPInterface:
             "examples": [{}],
         }
 
-        # TIER 4: PROJECT INITIALIZATION
-        registry["pixi_init"] = {
-            "implementation": self._wrap_tool(self._pixi_init_impl),
-            "description": "Initialize a new pixi project",
-            "domain": "project",
-            "complexity": "specialized",
-            "schema": {
-                "type": "object",
-                "properties": {
-                    "path": {
-                        "type": "string",
-                        "description": "Path where to initialize the project",
-                    },
-                    "template": {
-                        "type": "string",
-                        "description": "Template to use (optional)",
-                    },
-                },
-                "required": ["path"],
-            },
-            "examples": [
-                {"path": "./new-project"},
-                {"path": "./ml-project", "template": "python-ml"},
-            ],
-        }
-
         registry["pixi_search"] = {
             "implementation": self._wrap_tool(self._pixi_search_impl),
             "description": "Search conda channels for packages (pixi search). Returns found plus up to 25 matches (name, version, build, subdir, channel). No manifest needed.",
@@ -1314,9 +1288,6 @@ class LeanMCPInterface:
 
     def _pixi_list_dependencies_impl(self, working_dir: str | None = None) -> dict[str, Any]:
         return self.business_engine.pixi_service.list_dependencies(working_dir)
-
-    def _pixi_init_impl(self, path: str, template: str | None = None) -> dict[str, Any]:
-        return self.business_engine.pixi_service.init_project(path, template)
 
     def _server_info_impl(self) -> dict[str, Any]:
         """Build the server_info response payload.

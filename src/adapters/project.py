@@ -445,50 +445,6 @@ class PixiProjectAdapter(PixiProjectPort):
             checked_at=datetime.now(UTC).isoformat(),
         )
 
-    def init_project(self, path: str, template: str | None = None) -> PixiOperationResult:
-        """Initialize a new pixi project."""
-        start_time = time.time()
-
-        try:
-            # Build command
-            command = [_default_pixi_executable(), "init"]
-            if template:
-                command.extend(["--template", template])
-            command.append(path)
-
-            # Execute command
-            result = subprocess.run(command, capture_output=True, text=True, timeout=60)
-
-            execution_time = time.time() - start_time
-
-            if result.returncode == 0:
-                return PixiOperationResult.success_result(
-                    message=f"Successfully initialized pixi project at: {path}",
-                    operation_type="init_project",
-                    execution_time=execution_time,
-                    data={"path": path, "template": template},
-                )
-            else:
-                return PixiOperationResult.error_result(
-                    message=f"Failed to initialize project: {result.stderr}",
-                    operation_type="init_project",
-                    execution_time=execution_time,
-                    error=result.stderr,
-                )
-
-        except Exception as e:
-            execution_time = time.time() - start_time
-            self.logging.log_error(
-                f"Project init failed: {str(e)}", {"path": path, "template": template}
-            )
-
-            return PixiOperationResult.error_result(
-                message=f"Error initializing project: {str(e)}",
-                operation_type="init_project",
-                execution_time=execution_time,
-                error=str(e),
-            )
-
     def get_environment_info(self, path: str) -> PixiEnvironmentInfo:
         """Get pixi environment information."""
         try:

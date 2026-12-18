@@ -60,6 +60,16 @@ def test_server_info_tool_count_reflects_floor():
     """tool_count must be the post-floor exposed count, not the registry size."""
     iface_http = _build_interface(floor=["core", "extended"])
     iface_stdio = _build_interface(floor=None)
+    # no real specialized tools remain; inject a synthetic one so the floor hides something
+    for iface in (iface_http, iface_stdio):
+        iface.tool_registry["_fake_specialized"] = {
+            "implementation": lambda: {"ok": True},
+            "description": "synthetic specialized tool",
+            "domain": "project",
+            "complexity": "specialized",
+            "schema": {"type": "object", "properties": {}},
+            "examples": [{}],
+        }
 
     info_http = iface_http._server_info_impl()
     info_stdio = iface_stdio._server_info_impl()
