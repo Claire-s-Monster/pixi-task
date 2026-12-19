@@ -47,3 +47,10 @@ logs/
 
 # Claude Code agent scripts and local configuration (absolute symlinks, not portable)
 .claude/
+
+# Agent/dev artifacts: never commit
+CLAUDE.md
+*_STATUS.md
+*_RESULTS.md
+/test_*.py
+/debug_*.py
