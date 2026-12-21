@@ -21,7 +21,7 @@ jobs:
       contents: write        # API-signed commit
       pull-requests: write   # open the PR and enable auto-merge
       actions: write         # dispatch CI on the refresh branch (github.token PRs don't trigger workflows)
-    uses: Claire-s-Monster/ci-framework/.github/workflows/reusable-pixi-lock-refresh.yml@da66bc8b6676aaf1da0ece0087d2bd15fb5d87ee  # pilot pin; move to release tag once cut
+    uses: Claire-s-Monster/ci-framework/.github/workflows/reusable-pixi-lock-refresh.yml@f926ba104f31fab7fa172df6348a9dc3f1728516  # pilot pin; move to release tag once cut
     with:
       target-branch: development
       environments: ''          # space-separated; empty updates all
